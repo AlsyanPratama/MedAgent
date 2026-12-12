@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MedAgent - Asisten Triase Klinik</title>
+<style>
+  :root { --bg:#f4f7fb; --card:#fff; --text:#1c2733; --muted:#6b7a8c; --brand:#0b7a75; --user:#0b7a75; --bot:#e8eef5; --warn:#fff4e5; --warnb:#f0b35a; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#10161d; --card:#18212b; --text:#e6edf3; --muted:#8b9bab; --bot:#232f3c; --warn:#2b2315; --warnb:#8a6a2c; }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: system-ui, sans-serif; background:var(--bg); color:var(--text); display:flex; justify-content:center; }
+  .wrap { width:100%; max-width:720px; height:100dvh; display:flex; flex-direction:column; padding:16px; gap:12px; }
+  header h1 { margin:0; font-size:1.3rem; color:var(--brand); }
+  header p { margin:2px 0 0; color:var(--muted); font-size:.85rem; }
+  .warn { background:var(--warn); border:1px solid var(--warnb); border-radius:10px; padding:10px 12px; font-size:.82rem; }
+  #chat { flex:1; overflow-y:auto; background:var(--card); border-radius:14px; padding:14px; display:flex; flex-direction:column; gap:10px; }
+  .msg { max-width:85%; padding:10px 13px; border-radius:14px; white-space:pre-wrap; line-height:1.45; font-size:.95rem; }
+  .bot { background:var(--bot); align-self:flex-start; border-bottom-left-radius:4px; }
+  .user { background:var(--user); color:#fff; align-self:flex-end; border-bottom-right-radius:4px; }
+  form { display:flex; gap:8px; }
+  input { flex:1; padding:12px; border-radius:10px; border:1px solid var(--muted); background:var(--card); color:var(--text); font-size:1rem; }
+  button { padding:12px 18px; border:0; border-radius:10px; background:var(--brand); color:#fff; font-size:1rem; cursor:pointer; }
+  button:disabled { opacity:.5; cursor:wait; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>MedAgent</h1>
+    <p>Asisten triase gejala dan booking klinik (demo, data dummy)</p>
+  </header>
+  <div class="warn">Ini bukan pengganti dokter dan bukan diagnosis. Kondisi darurat: segera ke IGD atau hubungi 119. Jangan tulis NIK, alamat, atau nomor HP.</div>
+  <div id="chat"></div>
+  <form id="f">
+    <input id="msg" maxlength="500" autocomplete="off" placeholder="Ceritakan keluhanmu...">
+    <button id="send">Kirim</button>
+  </form>
+</div>
+<script>
+  const chat = document.getElementById('chat');
+  const form = document.getElementById('f');
+  const input = document.getElementById('msg');
+  const btn = document.getElementById('send');
+  let sessionId = null;
+
+  function add(text, who) {
+    const d = document.createElement('div');
+    d.className = 'msg ' + who;
+    d.textContent = text;
+    chat.appendChild(d);
+    chat.scrollTop = chat.scrollHeight;
+    return d;
+  }
+
+  add('Halo! Ceritakan keluhanmu, nanti saya bantu kasih info umum, tingkat urgensi, dan bisa bantu booking dokter.', 'bot');
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const text = input.value.trim();
+    if (!text) return;
+    add(text, 'user');
+    input.value = '';
+    btn.disabled = true;
+    const wait = add('Mengetik...', 'bot');
+    try {
+      const r = await fetch('/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ session_id: sessionId, message: text })
+      });
+      if (!r.ok) throw new Error('bad');
+      const data = await r.json();
+      sessionId = data.session_id;
+      wait.textContent = data.reply;
+    } catch (err) {
+      wait.textContent = 'Maaf, ada gangguan. Coba lagi sebentar.';
+    }
+    btn.disabled = false;
+    input.focus();
+    chat.scrollTop = chat.scrollHeight;
+  });
+</script>
+</body>
+</html>
